@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kalkulator Setoran dan Pajak Mitra</title>
+<meta name="claude:search" content="Kalkulator berbahasa Indonesia untuk penjualan internet: minimal pelanggan di billing, PPN, BHP USO, dan setoran setelah ditambah submitra. Berbentuk tiga langkah dengan cara hitung yang bisa dibuka.">
+<style>
+:root{--bg:#eef3f4;--card:#fff;--ink:#132a33;--mute:#526a73;--line:#c9d8dc;--accent:#00687a;--soft:#dff0f2;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e1b21;--card:#15272f;--ink:#e6f0f2;--mute:#9db5bd;--line:#2d4650;--accent:#62cbdc;--soft:#173a43;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0e1b21;--card:#15272f;--ink:#e6f0f2;--mute:#9db5bd;--line:#2d4650;--accent:#62cbdc;--soft:#173a43;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:46rem;margin:auto;padding:1.25rem 1rem 3rem}
+h1{font-size:1.6rem;line-height:1.2;margin:0}h2{font-size:1.15rem;margin:0 0 .25rem}p{margin:.25rem 0 .75rem;color:var(--mute)}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1rem;margin-top:1rem}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:.75rem}
+label{display:flex;flex-direction:column;justify-content:flex-end;font-size:.85rem;color:var(--mute)}
+input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:.5rem;width:100%;min-width:0}
+.big{background:var(--soft);border-radius:10px;padding:.9rem;margin:1rem 0}.big b{display:block;font-size:1.9rem;line-height:1.2;color:var(--accent)}
+.r{display:flex;justify-content:space-between;gap:1rem;padding:.35rem 0;border-bottom:1px solid var(--line)}.r span:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.t{font-weight:700}
+details{margin-top:.75rem;font-size:.9rem}summary{cursor:pointer;color:var(--accent)}
+button{font:inherit;cursor:pointer;background:none;color:var(--accent);border:1px solid var(--accent);border-radius:8px;padding:.4rem .8rem;margin-top:.75rem}
+.sub{border-left:4px solid var(--accent);padding-left:.75rem;margin-top:1rem}
+</style></head><body><main>
+<h1>Kalkulator setoran dan pajak</h1>
+<p>Isi kotak angka. Hasilnya langsung berubah. Angka awal diambil dari file simulasi Anan.</p>
+
+<section><h2>1. Data mitra utama</h2>
+<div class="g" id="main"></div><div id="o1"></div></section>
+
+<section><h2>2. Penjualan yang sudah ada</h2>
+<p>Isi pelanggan milik sendiri, lalu tambahkan setiap submitra.</p>
+<div class="g" id="own"></div><div id="subs"></div>
+<button id="add">Tambah submitra</button></section>
+
+<section><h2>3. Hasil setelah ditambah submitra</h2><div id="o3"></div></section>
+<button id="reset">Kembalikan angka awal</button>
+</main>
+<script>
+const DEF={m:{nama:'Anan',kap:3,bayar:39082700,paket:20,arpu:135000,own:155,ppn:11,bhp:3.75,min:120},
+s:[{nama:'Sutrisno',bayar:22000000,omset:26680000,arpu:175000}]};
+const KEY='kalk-mitra';let D=JSON.parse(JSON.stringify(DEF));
+try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.m&&x.s)D=x}catch(e){}
+const $=i=>document.getElementById(i),n=v=>Math.round(v).toLocaleString('id-ID'),rp=v=>(v<-0.5?'−':'')+'Rp '+n(Math.abs(v));
+const up=v=>Math.ceil(v-1e-9),row=(a,b,c='')=>`<div class="r ${c}"><span>${a}</span><span>${b}</span></div>`;
+const esc=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+function field(box,obj,k,label,type){
+  const l=document.createElement('label'),i=document.createElement('input');
+  l.textContent=label;const money=type==='rp';
+  if(type==='num'){i.type='number';i.min=0;i.step='any'}else if(money)i.inputMode='numeric';
+  i.value=money?n(obj[k]):obj[k];
+  i.oninput=()=>{if(money){const v=+i.value.replace(/\D/g,'');obj[k]=v;i.value=v?n(v):''}else obj[k]=type==='num'?+i.value||0:i.value;calc()};
+  l.append(i);box.append(l);
+}
+function build(){
+  const m=D.m;$('main').innerHTML=$('own').innerHTML=$('subs').innerHTML='';
+  [['nama','Nama mitra',''],['bayar','Tagihan metro + internet per bulan, termasuk PPN (Rp)','rp'],['arpu','Harga paket per pelanggan, termasuk PPN (Rp)','rp'],['kap','Kapasitas (Gbps)','num'],['paket','Rata-rata paket (Mbps)','num'],['ppn','Tarif PPN (%)','num'],['bhp','Tarif BHP USO KSO APP (%)','num'],['min','Minimal omset dari tagihan (%)','num']].forEach(f=>field($('main'),m,...f));
+  field($('own'),m,'own','Jumlah pelanggan milik sendiri','num');
+  D.s.forEach((s,x)=>{
+    const d=document.createElement('div');d.className='sub';d.innerHTML='<div class="g"></div><p id="si'+x+'"></p><button>Hapus submitra ini</button>';
+    [['nama','Nama submitra',''],['bayar','Tagihan submitra, termasuk PPN (Rp)','rp'],['omset','Omset penjualan submitra, termasuk PPN (Rp)','rp'],['arpu','Harga paket submitra (Rp)','rp']].forEach(f=>field(d.firstChild,s,...f));
+    d.lastChild.onclick=()=>{D.s.splice(x,1);build()};$('subs').append(d);
+  });
+  calc();
+}
+function calc(){
+  const m=D.m,t=m.ppn/100,b=m.bhp/100,dpp=v=>v/(1+t),min=m.min/100;
+  const trx=dpp(m.bayar),target=trx*min,cust=m.arpu?up(target/dpp(m.arpu)):0;
+  const omset=cust*m.arpu,d=dpp(omset),masuk=m.bayar-trx,keluar=d*t,kb=keluar-masuk,uso=d*b;
+  const cap=m.paket?Math.floor(m.kap*1000*16/m.paket):0;
+  $('o1').innerHTML=`<div class="big">Minimal dimasukkan ke billing<b>${n(cust)} pelanggan</b>senilai ${rp(omset)} per bulan</div>`+
+   row('PPN yang harus dibayar',rp(kb))+row('BHP USO KSO APP',rp(uso))+row('Total pajak',rp(kb+uso),'t')+
+   (cust>cap?`<p>Perhatian: melebihi perkiraan daya tampung kapasitas (${n(cap)} pelanggan).</p>`:`<p>Perkiraan daya tampung kapasitas: ${n(cap)} pelanggan.</p>`)+
+   det('1',`<ol><li>Tagihan tanpa PPN: ${rp(trx)}</li><li>Target omset tanpa PPN (${m.min}%): ${rp(target)}</li><li>Pelanggan: target dibagi harga tanpa PPN (${rp(dpp(m.arpu))}), dibulatkan ke atas</li><li>Omset tanpa PPN: ${rp(d)}</li><li>PPN penjualan ${rp(keluar)} dikurangi PPN dari tagihan ${rp(masuk)}</li><li>BHP USO: ${m.bhp}% × ${rp(d)}</li></ol>`);
+  let subDpp=0,inc=0,exc=0;
+  D.s.forEach((s,x)=>{
+    const sd=dpp(s.omset),sm=s.bayar-dpp(s.bayar),a=sd*t-sm+sd*b,c=sd*t+sd*b;
+    subDpp+=sd;inc+=a;exc+=c;
+    const el=$('si'+x);if(el)el.textContent=`Minimal pelanggan submitra: ${s.arpu?n(up(dpp(s.bayar)*min/dpp(s.arpu))):0}. Pajaknya ke ${m.nama}: ${rp(a)} (termasuk pajak) atau ${rp(c)} (tidak termasuk pajak).`;
+  });
+  const ownD=dpp(m.own*m.arpu),tot=subDpp+ownD,out=tot*t,pk=out-masuk,u=tot*b,due=pk+u,kur=target-tot;
+  const extra=kur>0&&m.arpu?up(kur/dpp(m.arpu)):0;
+  const names=esc(m.nama);
+  const res=(title,got)=>{const x=due-got;return `<div class="big">${title}<br>Submitra membayar ${rp(got)} ke ${names}<b>${rp(Math.abs(x))}</b>${x>=0?names+' masih menambah dari uang sendiri':'kelebihan yang tersisa di '+names}</div>`};
+  const need=m.arpu?up(Math.max(0,target-subDpp)/dpp(m.arpu)):0,nd=subDpp+dpp(need*m.arpu),ndue=nd*t-masuk+nd*b;
+  $('o3').innerHTML=`<div class="big">Minimal pelanggan ${names} di billing setelah ada submitra<b>${n(need)} pelanggan</b>senilai ${rp(need*m.arpu)} per bulan. Jika disetor sebanyak ini, total dibayar ke Megadata ${rp(ndue)}.</div>`+
+   row('Cara hitung: target omset dikurangi omset submitra',rp(Math.max(0,target-subDpp)))+row('Dibagi harga paket tanpa PPN, dibulatkan ke atas',rp(dpp(m.arpu)))+
+   `<p style="margin-top:1rem">Rincian di bawah memakai jumlah pelanggan yang diisi di langkah 2 (${n(m.own)} pelanggan).</p><div class="big">Status minimal omset<b>${extra?'Kurang '+n(extra)+' pelanggan':'Sudah terpenuhi'}</b>${extra?'atau '+rp(kur)+' (tanpa PPN)':'lebih '+rp(-kur)+' (tanpa PPN)'}</div>`+
+   row('Omset sendiri (tanpa PPN)',rp(ownD))+row('Omset semua submitra (tanpa PPN)',rp(subDpp))+row('Total omset',rp(tot),'t')+
+   row('PPN penjualan',rp(out))+row('Dikurangi PPN dari tagihan',rp(masuk))+row('PPN kurang bayar',rp(pk))+row('BHP USO KSO APP',rp(u))+row(`Total dibayar ${names} ke Megadata`,rp(due),'t')+
+   `<p style="margin-top:1rem">Pilih sesuai kesepakatan penjualan ke submitra:</p><div class="g">${res('Termasuk pajak',inc)}${res('Tidak termasuk pajak',exc)}</div>`+
+   det('3','<p>Termasuk pajak: submitra membayar PPN penjualannya dikurangi PPN dari tagihannya, ditambah BHP USO. Tidak termasuk pajak: submitra membayar PPN penjualan penuh ditambah BHP USO.</p>');
+  try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}
+}
+function det(k,h){const o=$('d'+k)&&$('d'+k).open;return `<details id="d${k}" ${o?'open':''}><summary>Lihat cara hitung</summary>${h}</details>`}
+$('add').onclick=()=>{D.s.push({nama:'Submitra baru',bayar:0,omset:0,arpu:D.m.arpu});build()};
+$('reset').onclick=()=>{D=JSON.parse(JSON.stringify(DEF));build()};
+build();
+</script></body></html>
